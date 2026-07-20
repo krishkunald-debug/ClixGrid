@@ -15,12 +15,10 @@ export default function ProductCard({
     useState(false);
 
   const toggleCart = () => {
+  addToCart(product);
 
-    addToCart(product);
-
-    setAddedToCart(!addedToCart);
-
-  };
+  setAddedToCart((prev) => !prev);
+};
 
   const isFree =
     Number(product.price) === 0;
@@ -34,34 +32,54 @@ export default function ProductCard({
 
       <div className="product-card">
 
-        <div
-          className="product-image-box"
-          onClick={() =>
-            setShowModal(true)
-          }
-        >
+    <div
+  className="product-image-box"
+  onClick={() => setShowModal(true)}
+>    
 
-          <img
-            src={
-              product.imageUrl ||
-              product.image
-            }
-            alt={product.title}
-          />
+  {/* Bestseller Badge */}
 
-          {isFree ? (
+  {product.downloads >= 10 && (
 
-            <span className="free-badge">
-              FREE
-            </span>
+    <div className="best-seller">
+      🔥 Bestseller
+    </div>
 
-          ) : (
+  )}
 
-            <span className="price-badge">
-              ₹{product.price}
-            </span>
+  {/* New Badge */}
 
-          )}
+  {Date.now() - product.createdAt < 604800000 && (
+
+    <div className="new-badge">
+      NEW
+    </div>
+
+  )}
+
+  <img
+    src={
+      product.imageUrl ||
+      product.image
+    }
+    alt={product.title}
+  />
+
+  {isFree ? (
+
+    <span className="free-badge">
+      FREE
+    </span>
+
+  ) : (
+
+    <span className="price-badge">
+      ₹{product.price}
+    </span>
+
+  )}
+
+</div>
 
         </div>
 
@@ -70,7 +88,23 @@ export default function ProductCard({
           <span className="category-badge">
             {product.category}
           </span>
+<p>
+{product.category}
+</p>
 
+<p>
+{product.creator}
+</p>
+
+<p>
+
+{product.price==0
+
+?"Free"
+
+:`₹${product.price}`}
+
+</p>
           <h3>
             {product.title}
           </h3>
@@ -86,14 +120,17 @@ export default function ProductCard({
 
           <div className="rating-row">
 
-            ⭐⭐⭐⭐⭐
+            <div className="rating-row">
 
-            <span>
+⭐ {product.rating || 5}
 
-              ({product.rating || 5})
+<span>
 
-            </span>
+({product.reviews || 0} Reviews)
 
+</span>
+
+</div>
           </div>
 
           <div className="card-buttons">
@@ -120,7 +157,7 @@ export default function ProductCard({
 
         </div>
 
-      </div>
+      
             {/* ======================
           PRODUCT MODAL
       ====================== */}

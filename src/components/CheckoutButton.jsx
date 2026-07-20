@@ -1,90 +1,77 @@
+import { addDoc, collection } from "firebase/firestore";
+import { db } from "../firebase";
+
 export default function CheckoutButton({
   product,
+  user,
 }) {
+  const payNow = async () => {
+    if (!user) {
+      alert("Please Login First");
+      return;
+    }
 
-  const handlePayment =
-    async () => {
+    const options = {
+      key: import.meta.env.VITE_RAZORPAY_KEY_ID,
 
-      const options = {
+      amount: Number(product.price) * 100,
 
-        key:
-          "YOUR_RAZORPAY_KEY",
+      currency: "INR",
 
-        amount:
-          Number(
-            product.price
-          ) * 100,
+      name: "ClixGrid",
 
-        currency:
-          "INR",
+      description: product.title,
 
-        name:
-          "ClixGrid",
+      image: "/logo.png",
 
-        description:
-          product.title,
+      handler: async function (response) {
 
-        image:
-          product.image,
+        await addDoc(collection(db, "orders"), {
 
-        handler:
-          function (
-            response
-          ) {
+          userId: user.uid,
 
-            alert(
-              "Payment Successful 🚀"
-            );
+          productId: product.id,
 
-            window.open(
-              product.image,
-              "_blank"
-            );
-          },
+          productTitle: product.title,
 
-        theme: {
-          color:
-            "#6a5cff",
-        },
-      };
+          amount: product.price,
 
-      const razorpay =
-        new window.Razorpay(
-          options
-        );
+          paymentId:
+            response.razorpay_payment_id,
 
-      razorpay.open();
+          createdAt: new Date(),
+
+        });
+
+        alert("Payment Successful");
+      },
+
+      prefill: {
+
+        name: user.displayName,
+
+        email: user.email,
+
+      },
+
+      theme: {
+
+        color: "#6C5CE7",
+
+      },
+
     };
 
+    const razorpay =
+      new window.Razorpay(options);
+
+    razorpay.open();
+  };
+
   return (
-
     <button
-      onClick={
-        handlePayment
-      }
-
-      style={{
-        border:
-          "none",
-
-        padding:
-          "12px 18px",
-
-        borderRadius:
-          "14px",
-
-        background:
-          "#18c964",
-
-        color:
-          "white",
-
-        cursor:
-          "pointer",
-
-        fontWeight:
-          "700",
-      }}
+      className="buy-btn"
+      onClick={payNow}
     >
       Buy Now
     </button>

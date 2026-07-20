@@ -4,7 +4,13 @@ import { useState, useEffect } from "react";
 import {
   collection,
   getDocs,
+  doc,
+  updateDoc,
+  increment,
+  addDoc,
+  onSnapshot,
 } from "firebase/firestore";
+import MyPurchases from "./components/MyPurchases";
 
 import {
   signInWithPopup,
@@ -57,7 +63,8 @@ function App() {
 
   const [showDashboard, setShowDashboard] =
     useState(false);
-
+const [showPurchases, setShowPurchases] =
+  useState(false);
   const [user, setUser] =
     useState(null);
 
@@ -67,26 +74,29 @@ function App() {
 
   useEffect(() => {
 
-    const fetchProducts = async () => {
+  const unsubscribe = onSnapshot(
 
-      const snapshot =
-        await getDocs(
-          collection(db, "products")
-        );
+    collection(db, "products"),
 
-      const items =
-        snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
+    (snapshot) => {
+
+      const items = snapshot.docs.map((doc) => ({
+
+        id: doc.id,
+
+        ...doc.data(),
+
+      }));
 
       setProducts(items);
 
-    };
+    }
 
-    fetchProducts();
+  );
 
-  }, []);
+  return () => unsubscribe();
+
+}, []);
 
   // =========================
   // GOOGLE LOGIN
@@ -121,10 +131,87 @@ function App() {
   // ACTIONS
   // =========================
 
+  
   const addToCart = (product) => {
-    setCart((prev) => [...prev, product]);
-  };
 
+  const exists = cart.find(
+    (item) => item.id === product.id
+  );
+
+  if (exists) {
+
+    setCart(
+      cart.map((item) =>
+        item.id === product.id
+          ? {
+              ...item,
+              quantity: item.quantity + 1,
+            }
+          : item
+      )
+    );
+
+  } else {
+
+    setCart([
+      ...cart,
+      {
+        ...product,
+        quantity: 1,
+      },
+    ]);
+
+  }
+
+};
+const removeFromCart = (id) => {
+
+  setCart(
+    cart.filter(
+      (item) => item.id !== id
+    )
+  );
+
+};
+const increaseQty = (id) => {
+
+  setCart(
+
+    cart.map((item) =>
+
+      item.id === id
+        ? {
+            ...item,
+            quantity: item.quantity + 1,
+          }
+        : item
+
+    )
+
+  );
+
+};
+const decreaseQty = (id) => {
+
+  setCart(
+
+    cart.map((item) =>
+
+      item.id === id
+        ? {
+            ...item,
+            quantity:
+              item.quantity > 1
+                ? item.quantity - 1
+                : 1,
+          }
+        : item
+
+    )
+
+  );
+
+};
   const addToWishlist = (product) => {
 
     const exists = wishlist.find(
@@ -160,11 +247,11 @@ function App() {
 
   };
 
-  const buyNow = (product) => {
+ const buyNow = (product) => {
 
   const options = {
 
-    key: "rzp_test_TAtTl64kbGRbrs",
+    key: import.meta.env.VITE_RAZORPAY_KEY,
 
     amount: Number(product.price) * 100,
 
@@ -176,91 +263,145 @@ function App() {
 
     image: product.image,
 
-    handler: function () {
+    handler: async function (response) {
 
-  alert("Payment Successful!");
+      alert("Payment Successful!");
 
-  if (product.fileUrl) {
+      try {
 
-    window.open(product.fileUrl, "_blank");
+        const productRef = doc(
+          db,
+          "products",
+          product.id
+        );
 
-  }
+        await updateDoc(productRef, {
 
-},
+          downloads: increment(1)
 
-    prefill: {
+        });
 
-      name: user?.displayName || "",
+        downloadProduct(product);
 
-      email: user?.email || "",
+      } catch (err) {
+
+        console.log(err);
+
+      }
 
     },
 
     theme: {
 
-      color: "#6C63FF",
+      color: "#6C63FF"
 
-    },
+    }
 
   };
 
-  const razorpay = new window.Razorpay(options);
+  const paymentObject = new window.Razorpay(options);
 
-  razorpay.open();
+  paymentObject.open();
 
 };
-const handleDownload = (product) => {
+
+
+  
+const handleDownload = async (product) => {
 
   if (!product.fileUrl) {
     alert("Download link not available.");
     return;
   }
 
-  window.open(product.fileUrl, "_blank");
+  try {
+
+    const productRef = doc(
+      db,
+      "products",
+      product.id
+    );
+
+    await updateDoc(productRef, {
+
+      downloads: increment(1),
+
+    });
+
+    window.open(product.fileUrl, "_blank");
+
+  } catch (err) {
+
+    console.log(err);
+
+  }
 
 };
-  const cartTotal =
-    cart.reduce(
-      (sum, item) =>
-        sum +
-        Number(item.price || 0),
-      0
-    );
+  const cartTotal = cart.reduce(
+
+  (sum, item) =>
+
+    sum +
+
+    Number(item.price) *
+
+      (item.quantity || 1),
+
+  0
+
+);
       // =========================
   // FILTERS
   // =========================
 
-  const filteredProducts = products.filter(
-    (product) => {
 
-      const matchesSearch =
-        (product.title || "")
-          .toLowerCase()
-          .includes(
-            search.toLowerCase()
-          );
+    const filteredProducts = products
 
-      const matchesCategory =
-        selectedCategory === "All"
-          ? true
-          : product.category ===
-            selectedCategory;
+.filter((product)=>{
 
-      const matchesPrice =
-        priceFilter === "All"
-          ? true
-          : priceFilter === "Free"
-          ? Number(product.price) === 0
-          : Number(product.price) > 0;
+const matchesSearch=(product.title||"")
 
-      return (
-        matchesSearch &&
-        matchesCategory &&
-        matchesPrice
-      );
+.toLowerCase()
 
-    }
-  );
+.includes(search.toLowerCase());
+
+const matchesCategory=
+
+selectedCategory==="All"
+
+?true
+
+:product.category===selectedCategory;
+
+const matchesPrice=
+
+priceFilter==="All"
+
+?true
+
+:priceFilter==="Free"
+
+?Number(product.price)===0
+
+:Number(product.price)>0;
+
+return matchesSearch &&
+
+matchesCategory &&
+
+matchesPrice;
+
+})
+
+.sort(
+
+(a,b)=>
+
+(b.downloads||0)-
+
+(a.downloads||0)
+
+);
 
   // =========================
   // JSX
@@ -271,12 +412,34 @@ const handleDownload = (product) => {
     <div className="app">
 
       <nav className="navbar">
+<button
+onClick={() =>
+setShowPurchases(
+!showPurchases
+)
+}
+>
 
-        <div className="logo">
-          ClixGrid
-        </div>
+My Purchases
 
-        <div className="nav-actions">
+</button>
+  <div className="logo">
+
+    ClixGrid
+
+    <span
+      style={{
+        fontSize: "13px",
+        marginLeft: "10px",
+        color: "#888",
+      }}
+    >
+      ({products.length} Products)
+    </span>
+
+  </div>
+
+  <div className="nav-actions">
 
           {!user ? (
 
@@ -483,12 +646,54 @@ const handleDownload = (product) => {
                     src={item.imageUrl || item.image}
                     alt={item.title}
                   />
-
+<button
+  className="remove-btn"
+  onClick={() =>
+    setCart(cart.filter((p) => p.id !== item.id))
+  }
+>
+  ❌ Remove
+</button>
                   <div>
 
                     <h4>{item.title}</h4>
 
-                    <p>₹{item.price}</p>
+                    <p>
+₹{item.price}
+</p>
+
+<div className="qty-box">
+
+<button
+onClick={() =>
+decreaseQty(item.id)
+}
+>
+-
+</button>
+
+<span>
+{item.quantity}
+</span>
+
+<button
+onClick={() =>
+increaseQty(item.id)
+}
+>
++
+</button>
+
+</div>
+
+<button
+className="remove-btn"
+onClick={() =>
+removeFromCart(item.id)
+}
+>
+Remove
+</button>
 
                   </div>
 
@@ -617,39 +822,44 @@ const handleDownload = (product) => {
 
       {showUpload && (
 
-        <div
-          className="modal-overlay"
-          onClick={() =>
-            setShowUpload(false)
-          }
-        >
+  <div
+    className="modal-overlay"
+    onClick={() =>
+      setShowUpload(false)
+    }
+  >
 
-          <div
-            onClick={(e) =>
-              e.stopPropagation()
-            }
-          >
+    <div
+      onClick={(e) =>
+        e.stopPropagation()
+      }
+    >
 
-            <UploadModal />
+      <UploadModal
+  user={user}
+/>
+    </div>
 
-          </div>
+  </div>
 
-        </div>
-
-      )}
-
+)}
       {/* =========================
           SELLER DASHBOARD
       ========================= */}
+{showDashboard && (
+  <SellerDashboard
+    products={products}
+    user={user}
+  />
+)}
 
-      {showDashboard && (
-
-        <SellerDashboard
-          products={products}
-          user={user}
-        />
-
-      )}
+{showPurchases && (
+  <MyPurchases
+    user={user}
+  />
+)}
+      
+      
             {/* =========================
           FOOTER
       ========================= */}
@@ -687,8 +897,8 @@ const handleDownload = (product) => {
 
     </div>
 
-  );
+    );
 
-}
+  }
 
 export default App;

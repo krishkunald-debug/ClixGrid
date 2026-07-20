@@ -1,222 +1,177 @@
 import { useState } from "react";
+import { addDoc, collection } from "firebase/firestore";
+import { db } from "../firebase";
 
-import {
-  addDoc,
-  collection,
-} from "firebase/firestore";
+export default function UploadModal({
+  user,
+  onUpload,
+}) {
 
-import {
-  ref,
-  uploadBytes,
-  getDownloadURL,
-} from "firebase/storage";
-
-import {
-  db,
-  storage,
-} from "../firebase";
-
-export default function UploadModal() {
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
   const [price, setPrice] = useState("");
-  const [image, setImage] = useState("");
   const [creator, setCreator] = useState("");
   const [description, setDescription] = useState("");
-  const [fileUrl, setFileUrl] = useState("");
+
+  const [imageFile, setImageFile] = useState(null);
+  const [productFile, setProductFile] = useState(null);
 
   const [loading, setLoading] = useState(false);
 
   const handleUpload = async (e) => {
-    e.preventDefault();
-const [imageFile, setImageFile] =
-  useState(null);
 
-const [productFile, setProductFile] =
-  useState(null);
-    if (
-      !title ||
-      !category ||
-      !image ||
-      !description
-    ) {
-      alert("Please fill all required fields");
+if (onUpload) {
+  await onUpload();
+}
+
+alert("Product Uploaded Successfully!");
+    e.preventDefault();
+
+    if (!title || !category || !description || !imageFile) {
+      alert("Please fill all required fields.");
       return;
     }
 
     try {
+
       setLoading(true);
-let imageUrl = image;
-let downloadUrl = fileUrl;
 
-// Upload Preview Image
-if (imageFile) {
+      // Upload Preview Image
+      let imageUrl = "";
 
-  const imageRef = ref(
-    storage,
-    `preview-images/${Date.now()}-${imageFile.name}`
-  );
+      if (imageFile) {
+        imageUrl = await uploadToCloudinary(imageFile);
+      }
 
-  await uploadBytes(imageRef, imageFile);
+      // Upload Product File
+      let downloadUrl = "";
 
-  imageUrl = await getDownloadURL(imageRef);
+      if (productFile) {
+        downloadUrl = await uploadToCloudinary(productFile);
+      }
 
-}
-
-// Upload Product File
-if (productFile) {
-
-  const productRef = ref(
-    storage,
-    `products/${Date.now()}-${productFile.name}`
-  );
-
-  await uploadBytes(productRef, productFile);
-
-  downloadUrl = await getDownloadURL(productRef);
-
-}
+      // Save to Firestore
       await addDoc(collection(db, "products"), {
-  title,
-  category,
-  description,
 
-  image: imageUrl,
+        title,
+        category,
+        description,
 
-  creator: creator || "Unknown Creator",
+        image: imageUrl,
 
-  price: Number(price) || 0,
+        creator:
+          creator ||
+          user?.displayName ||
+          "Unknown Creator",
 
-  fileUrl: downloadUrl,
+        creatorId:
+          user?.uid || "",
 
-  downloads: 0,
+        price:
+          Number(price) || 0,
 
-  rating: 0,
+        fileUrl:
+          downloadUrl,
 
-  createdAt: Date.now(),
-});
+        downloads: 0,
 
-      alert("Product Uploaded Successfully");
+        rating: 5,
+
+        createdAt: Date.now(),
+
+      });
+
+      alert("Product Uploaded Successfully!");
 
       setTitle("");
       setCategory("");
       setPrice("");
-      setImage("");
       setCreator("");
       setDescription("");
-      setFileUrl("");
+
+      setImageFile(null);
+      setProductFile(null);
 
     } catch (error) {
-      console.log(error);
-      alert("Upload Failed");
+
+      console.error(error);
+      alert("Upload Failed.");
+
     } finally {
+
       setLoading(false);
+
     }
+
   };
 
   return (
+
     <div className="upload-modal">
+
       <h2>Upload Product</h2>
 
       <input
         type="text"
         placeholder="Product Title"
         value={title}
-        onChange={(e) =>
-          setTitle(e.target.value)
-        }
+        onChange={(e) => setTitle(e.target.value)}
       />
 
       <select
         value={category}
-        onChange={(e) =>
-          setCategory(e.target.value)
-        }
+        onChange={(e) => setCategory(e.target.value)}
       >
-        <option value="">
-          Select Category
-        </option>
 
-        <option>
-          Templates
-        </option>
+        <option value="">Select Category</option>
+        <option>Templates</option>
+        <option>Logos</option>
+        <option>Posters</option>
+        <option>Thumbnails</option>
+        <option>Banners</option>
+        <option>Business Cards</option>
+        <option>Social Media Kits</option>
+        <option>UI Kits</option>
+        <option>Courses</option>
+        <option>Wallpapers</option>
+        <option>Presets</option>
+        <option>Other</option>
 
-        <option>
-          Logos
-        </option>
-
-        <option>
-          Posters
-        </option>
-
-        <option>
-          Thumbnails
-        </option>
-
-        <option>
-          Banners
-        </option>
-
-        <option>
-          Business Cards
-        </option>
-
-        <option>
-          Social Media Kits
-        </option>
-
-        <option>
-          UI Kits
-        </option>
-
-        <option>
-          Courses
-        </option>
-
-        <option>
-          Wallpapers
-        </option>
-
-        <option>
-          Presets
-        </option>
-
-        <option>
-          Other
-        </option>
       </select>
 
       <input
         type="text"
         placeholder="Creator Name"
         value={creator}
-        onChange={(e) =>
-          setCreator(e.target.value)
-        }
+        onChange={(e) => setCreator(e.target.value)}
       />
 
       <input
         type="number"
         placeholder="Price (0 for Free)"
         value={price}
+        onChange={(e) => setPrice(e.target.value)}
+      />
+
+      <label>Preview Image</label>
+
+      <input
+        type="file"
+        accept="image/*"
         onChange={(e) =>
-          setPrice(e.target.value)
+          setImageFile(e.target.files[0])
         }
       />
 
+      <label>Product File</label>
+
       <input
-  type="file"
-  accept="image/*"
-  onChange={(e) =>
-    setImageFile(e.target.files[0])
-  }
-/>
-      <input
-  type="file"
-  onChange={(e) =>
-    setProductFile(e.target.files[0])
-  }
-/>
+        type="file"
+        onChange={(e) =>
+          setProductFile(e.target.files[0])
+        }
+      />
+
       <textarea
         placeholder="Product Description"
         value={description}
@@ -229,10 +184,41 @@ if (productFile) {
         onClick={handleUpload}
         disabled={loading}
       >
-        {loading
-          ? "Uploading..."
-          : "Upload Product"}
+        {loading ? "Uploading..." : "Upload Product"}
       </button>
+
     </div>
+
   );
+
 }
+
+// ===============================
+// Cloudinary Upload Function
+// ===============================
+
+const uploadToCloudinary = async (file) => {
+
+  const data = new FormData();
+
+  data.append("file", file);
+  data.append("upload_preset", "clixgrid");
+
+  const res = await fetch(
+    "https://api.cloudinary.com/v1_1/dv67jesda/auto/upload",
+    {
+      method: "POST",
+      body: data,
+    }
+  );
+
+  const result = await res.json();
+
+  if (!result.secure_url) {
+    console.error(result);
+    throw new Error("Cloudinary Upload Failed");
+  }
+
+  return result.secure_url;
+
+};
